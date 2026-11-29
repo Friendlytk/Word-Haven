@@ -1,6 +1,6 @@
 # Word Haven dictionary sources
 
-The Android build combines these English word lists into one bundled offline validation file. The game filters entries to alphabetic words of 2–6 letters.
+The Android build combines these English word lists into one bundled offline validation file (`www/words_alpha.txt`). The game filters entries to alphabetic words of 2–6 letters. The installed Android app reads this bundled file and caches it locally in IndexedDB; dictionary validation does not require an internet connection.
 
 ## Wordnik Wordlist
 - Source: https://github.com/wordnik/wordlist
