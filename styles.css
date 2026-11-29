@@ -55,3 +55,7 @@ main{display:flex;flex:1;min-height:0;overflow:hidden}
 }
 
 .word-slot.hint-selectable{cursor:pointer;outline:2px dashed var(--gold);outline-offset:3px;border-radius:9px;animation:hint-pulse 1.1s ease-in-out infinite alternate}.word-slot.hint-selectable:active{transform:scale(.97)}@keyframes hint-pulse{from{outline-color:#d4a95e}to{outline-color:#789b82}}
+
+/* Keyboard and assistive-input visibility. */
+button:focus-visible,.word-slot[role="button"]:focus-visible{outline:3px solid var(--gold);outline-offset:3px;box-shadow:0 0 0 4px #d4a95e22}
+.letter-tile:focus-visible{z-index:3;transform:translate(-50%,-50%) scale(1.06)}
