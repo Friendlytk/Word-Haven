@@ -58,6 +58,9 @@ jobs:
           curl --fail --location --retry 3 https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt --output /tmp/english-words.txt
           cat /tmp/wordnik.txt /tmp/enable.txt /tmp/english-words.txt | tr '[:upper:]' '[:lower:]' | grep -E '^[a-z]{2,6}$' | sort -u > www/words_alpha.txt
           test -s www/words_alpha.txt
+          dictionary_count=$(wc -l < www/words_alpha.txt)
+          echo "Bundled offline dictionary entries: $dictionary_count"
+          test "$dictionary_count" -ge 10000
 
       - name: Sync bundled web app
         run: npx cap sync android
