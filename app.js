@@ -50,7 +50,7 @@
     if(!$("game-screen").classList.contains("hidden"))setFeedback(dictionaryReady?"Extended English dictionary ready.":"Dictionary is offline; starter words are available.",dictionaryReady?"good":"");
   }
   const state = {level:1,coins:120,hints:0,found:new Set(),bonus:new Set(),bonusClaimed:new Set(),targets:[],hinted:{},choosingHint:false,selected:[],letters:[],sound:false};
-  const packForLevel = n => packs[(n-1)%packs.length];
+  const packForLevel = n => {const pool=n>=20?packs.filter(pack=>pack[0]!=="GUITAR"&&pack[0]!=="POCKET"):packs;return pool[(n-1)%pool.length];};
   const wordLengthRange = level => level<=10?[3,4]:level<20?[4,5]:[5,6];
   const canMakeWord = (word,letters) => {word=String(word).toUpperCase();const counts={};for(const ch of letters)counts[ch]=(counts[ch]||0)+1;for(const ch of word){if(!counts[ch])return false;counts[ch]--;}return true;};
   const preferredWords = [
