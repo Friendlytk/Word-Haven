@@ -34,13 +34,13 @@
     try {
       const db=await openDictionaryDB();
       const cached=await new Promise((resolve,reject)=>{const tx=db.transaction("wordlists","readonly");const req=tx.objectStore("wordlists").get("english-2-6-v3");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
-      if(Array.isArray(cached)){dictionary=new Set([...extras,...commonWords,...cached].map(word=>word.toLowerCase()));dictionaryReady=true;db.close();if(!$("game-screen").classList.contains("hidden"))setFeedback("Extended English dictionary ready.","good");return;}
+      if(Array.isArray(cached)){dictionary=new Set([...extras,...commonWords,...cached,...preferredWords].map(word=>word.toLowerCase()));dictionaryReady=true;db.close();if(!$("game-screen").classList.contains("hidden"))setFeedback("Extended English dictionary ready.","good");return;}
       let response=await fetch("./words_alpha.txt",{cache:"force-cache"}).catch(()=>null);
       if(!response||!response.ok)response=await fetch(DICTIONARY_URL,{cache:"force-cache"});
       if(!response.ok)throw new Error("Dictionary download failed");
       const source=await response.text();
       const words=source.toLowerCase().split(/\s+/).filter(word=>/^[a-z]{2,6}$/.test(word));
-      dictionary=new Set([...extras,...commonWords,...words].map(word=>word.toLowerCase()));
+      dictionary=new Set([...extras,...commonWords,...words,...preferredWords].map(word=>word.toLowerCase()));
       await new Promise((resolve,reject)=>{const tx=db.transaction("wordlists","readwrite");tx.objectStore("wordlists").put(words,"english-2-6-v3");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
       dictionaryReady=true;db.close();
     } catch(error) {
@@ -51,12 +51,13 @@
   }
   const state = {level:1,coins:120,hints:0,found:new Set(),bonus:new Set(),bonusClaimed:new Set(),targets:[],hinted:{},choosingHint:false,selected:[],letters:[],sound:false};
   const packForLevel = n => packs[(n-1)%packs.length];
-  const wordLengthRange = level => level<=10?[3,4]:level<=20?[4,5]:[5,6];
+  const wordLengthRange = level => level<=10?[3,4]:level<20?[4,5]:[5,6];
   const canMakeWord = (word,letters) => {const counts={};for(const ch of letters)counts[ch]=(counts[ch]||0)+1;for(const ch of word){if(!counts[ch])return false;counts[ch]--;}return true;};
   const preferredWords = [
     "THE AND FOR ARE BUT NOT YOU ALL CAN HER WAS ONE OUR OUT DAY GET HAS HIM HIS HOW MAN NEW NOW OLD SEE TWO WAY WHO BOY DID ITS LET SAY SHE TOO USE",
     "ABLE ACID ALSO BACK BALL BAND BANK BARE BASE BATH BEAR BEAT BEEN BEST BIRD BLOW BLUE BOAT BODY BOOK BOTH BOWL CALL CAME CAMP CARE CASE CASH CITY COLD COME COST DARK DATE DEAL DEAR DEEP DOES DONE DOOR DOWN DRAW EACH EARN EAST EASY EVEN EVER FACE FACT FAIR FALL FARM FAST FEAR FEEL FEET FELL FELT FILE FILL FILM FIND FINE FIRE FISH FIVE FOOD FOOT FORM FOUR FREE FROM FULL GAME GAVE GEAR GIFT GIRL GIVE GOAL GOES GOLD GONE GOOD GROW HALF HAND HANG HARD HAVE HEAD HEAR HEAT HELD HELP HERE HERO HIGH HILL HOME HOPE HOST HOUR HUGE IDEA INTO IRON ITEM JOIN JUMP JUST KEEP KEPT KIND KING KNEW KNOW LAND LANE LAST LATE LEAD LEAN LEFT LESS LIFE LIFT LIKE LINE LINK LIST LIVE LONG LOOK LORD LOST LOVE MADE MAIN MAKE MANY MARK MEAN MEET MILE MIND MINE MISS MODE MORE MOST MOVE MUCH MUST NAME NEAR NEED NEWS NEXT NICE NINE NOTE ONCE ONLY OPEN OVER PAGE PAID PAIN PAIR PARK PART PASS PAST PATH PEAK PICK PILE PLAN PLAY POEM POET POOL POOR POST PULL PURE PUSH RACE RAIN RANK RATE READ REAL REST RICE RICH RIDE RING RISE ROAD ROCK ROLE ROOM ROOT ROSE RULE SAFE SAID SAME SAVE SEAT SEEN SELF SELL SEND SENT SHIP SHOP SHOW SIDE SIGN SIZE SKIN SLOW SNOW SOME SONG SOON SORT STAR STAY STEP STOP SUCH SURE TAKE TALE TALK TALL TEAM TELL TEND TERM TEST THAN THAT THEM THEN THEY THIN THIS TIME TINY TOLD TONE TOOK TOOL TOPS TOUR TOWN TREE TRIP TRUE TURN TYPE UNIT UPON USED USER VARY VERY VIEW VOTE WAIT WAKE WALK WALL WANT WARM WASH WAVE WAYS WEAR WEEK WELL WENT WERE WEST WHAT WHEN WIDE WIFE WILD WILL WIND WINE WING WISH WITH WORD WORK YEAR YOUR ZERO"
   ].join(" ").toLowerCase().split(/\s+/);
+  for (const word of preferredWords) dictionary.add(word);
   const lettersForPack = (pack) => {
     const [min,max]=wordLengthRange(state.level),source=pack[0].split("");
     const scoreLetters = selected => {
