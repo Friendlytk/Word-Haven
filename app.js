@@ -28,27 +28,33 @@
   let dictionary = new Set([...extras,...commonWords].map(word=>word.toLowerCase()));
   let dictionaryReady = false;
   let dictionaryPromise = Promise.resolve();
-  const DICTIONARY_URL = "https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt";
   function openDictionaryDB(){return new Promise((resolve,reject)=>{const request=indexedDB.open("word-haven-dictionary",1);request.onupgradeneeded=()=>request.result.createObjectStore("wordlists");request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
-  async function fetchDictionary(url){const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),8000);try{return await fetch(url,{cache:"force-cache",signal:controller.signal});}finally{clearTimeout(timeout);}}
   async function loadDictionary(){
+    let db=null;
     try {
-      const db=await openDictionaryDB();
-      const cached=await new Promise((resolve,reject)=>{const tx=db.transaction("wordlists","readonly");const req=tx.objectStore("wordlists").get("english-2-6-v3");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
-      if(Array.isArray(cached)){dictionary=new Set([...extras,...commonWords,...cached,...preferredWords].map(word=>word.toLowerCase()));dictionaryReady=true;db.close();if(!$("game-screen").classList.contains("hidden"))setFeedback("Extended English dictionary ready.","good");return;}
-      let response=await fetchDictionary("./words_alpha.txt").catch(()=>null);
-      if(!response||!response.ok)response=await fetchDictionary(DICTIONARY_URL);
-      if(!response.ok)throw new Error("Dictionary download failed");
-      const source=await response.text();
-      const words=source.toLowerCase().split(/\s+/).filter(word=>/^[a-z]{2,6}$/.test(word));
-      dictionary=new Set([...extras,...commonWords,...words,...preferredWords].map(word=>word.toLowerCase()));
-      await new Promise((resolve,reject)=>{const tx=db.transaction("wordlists","readwrite");tx.objectStore("wordlists").put(words,"english-2-6-v3");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
-      dictionaryReady=true;db.close();
+      db=await openDictionaryDB();
+      const cacheKey="english-2-6-v4";
+      const cached=await new Promise((resolve,reject)=>{const tx=db.transaction("wordlists","readonly");const req=tx.objectStore("wordlists").get(cacheKey);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+      if(Array.isArray(cached)&&cached.length>=10000){
+        dictionary=new Set([...extras,...commonWords,...cached,...preferredWords].map(word=>word.toLowerCase()));
+        dictionaryReady=true;
+      } else {
+        const response=await fetch("./words_alpha.txt",{cache:"no-store"});
+        if(!response.ok)throw new Error("Bundled offline dictionary file is missing");
+        const source=await response.text();
+        const words=[...new Set(source.toLowerCase().split(/\s+/).filter(word=>/^[a-z]{2,6}$/.test(word)))];
+        if(words.length<10000)throw new Error("Bundled dictionary is incomplete ("+words.length+" entries)");
+        dictionary=new Set([...extras,...commonWords,...words,...preferredWords].map(word=>word.toLowerCase()));
+        await new Promise((resolve,reject)=>{const tx=db.transaction("wordlists","readwrite");tx.objectStore("wordlists").put(words,cacheKey);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+        dictionaryReady=true;
+      }
     } catch(error) {
       dictionaryReady=false;
-      console.warn("Word Haven dictionary unavailable; using built-in starter words.",error);
+      console.warn("Word Haven bundled dictionary unavailable; using built-in starter words.",error);
+    } finally {
+      if(db)db.close();
     }
-    if(!$("game-screen").classList.contains("hidden"))setFeedback(dictionaryReady?"Extended English dictionary ready.":"Dictionary is offline; starter words are available.",dictionaryReady?"good":"");
+    if(!$("game-screen").classList.contains("hidden"))setFeedback(dictionaryReady?"Offline English dictionary ready.":"Built-in words available; install the latest offline dictionary build for the full word list.",dictionaryReady?"good":"");
   }
   const state = {level:1,coins:120,hints:0,found:new Set(),bonus:new Set(),bonusClaimed:new Set(),completedLevels:new Set(),targets:[],hinted:{},choosingHint:false,selected:[],letters:[],sound:false,resumeAvailable:false};
   const packForLevel = n => {const pool=n>=20?packs.filter(pack=>pack[0]!=="GUITAR"&&pack[0]!=="POCKET"):packs;return pool[(n-1)%pool.length];};
