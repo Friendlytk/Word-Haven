@@ -78,7 +78,7 @@
     const [min,max]=wordLengthRange(state.level),pool=state.letters.length?state.letters:lettersForPack(pack);
     const makeable=word=>word.length>=min&&word.length<=max&&canMakeWord(word,pool);
     const preferred=[...new Set(pack[1])].filter(makeable);
-    const common=preferredWords.filter(word=>!preferred.includes(word.toUpperCase())&&makeable(word.toUpperCase())).map(word=>word.toUpperCase());
+    const common=[...new Set([...preferredWords,...[...extras].map(word=>word.toLowerCase())])].filter(word=>!preferred.includes(word.toUpperCase())&&makeable(word.toUpperCase())).map(word=>word.toUpperCase());
     const generated=[...dictionary].filter(makeable).sort((a,b)=>a.length-b.length||a.localeCompare(b)).map(word=>word.toUpperCase());
     return [...new Set([...preferred,...common,...generated])].slice(0,12).sort((a,b)=>a.length-b.length||a.localeCompare(b));
   };
