@@ -33,7 +33,7 @@
           <div><span class="card-kicker">YOUR JOURNEY</span><strong id="home-level">Level 1</strong><span id="home-progress" class="muted">A fresh beginning</span></div>
           <button class="primary-button" id="play-button">Play <span>→</span></button>
         </div>
-        <div class="home-footer"><span>✦ No rush. Just words.</span><button class="text-button" id="how-button">How to play</button></div>
+        <div class="home-footer"><span>✦ No rush. Just words.</span><div><button class="text-button" id="update-button">Check for updates</button><button class="text-button" id="how-button">How to play</button></div></div>
       </section>
 
       <section id="game-screen" class="screen game-screen hidden">
@@ -75,6 +75,13 @@
     <p class="eyebrow">A GENTLE GUIDE</p><h2>How to play</h2>
     <ol><li><b>Connect letters.</b> Swipe across the letter tiles, or tap them one by one.</li><li><b>Find every word.</b> Fill the word spaces to complete the level.</li><li><b>Explore extra words.</b> Valid words beyond the puzzle earn bonus coins.</li><li><b>Need a nudge?</b> Use a hint to reveal a letter. Shuffle whenever you like.</li></ol>
     <button class="primary-button full-button" id="got-it">Let's play <span>→</span></button>
+  </dialog>
+  <dialog id="update-dialog" class="help-dialog update-dialog">
+    <button class="dialog-close" id="close-update" aria-label="Close">×</button>
+    <p class="eyebrow">WORD HAVEN UPDATES</p><h2 id="update-title">Checking for updates</h2>
+    <p id="update-message" class="intro-copy">Looking for the latest Android release…</p>
+    <a id="download-update" class="primary-button full-button hidden" href="#" target="_blank" rel="noopener">Download update <span>↓</span></a>
+    <button class="text-button full-button" id="close-update-action">Close</button>
   </dialog>
   <script src="./app.js" defer></script>
 </body>
