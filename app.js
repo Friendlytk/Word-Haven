@@ -111,6 +111,7 @@
   function applyHint(word){if(!state.choosingHint||state.found.has(word))return;if(state.coins<20){state.choosingHint=false;renderBoard();setFeedback("You need 20 coins for a hint","bad");return;}const revealed=state.hinted[word]||{};const index=word.split("").findIndex((ch,i)=>!revealed[i]);if(index<0){state.choosingHint=false;renderBoard();setFeedback("Every letter in that box has already been hinted.","bad");return;}state.coins-=20;revealed[index]=true;state.hinted[word]=revealed;state.choosingHint=false;updateCoins();save();renderBoard();setFeedback("Hint: letter "+(index+1)+" is "+word[index]+".","good");}
   $("play-button").addEventListener("click",()=>state.resumeAvailable?resumeLevel():startLevel());$("home-button").addEventListener("click",()=>{renderHome();show("home-screen");});$("submit-button").addEventListener("click",submit);$("shuffle-button").addEventListener("click",()=>{state.letters=shuffled(state.letters);resetSelection();renderLetters();save();setFeedback("Letters shuffled");});$("hint-button").addEventListener("click",hint);$("next-button").addEventListener("click",()=>{state.level++;save();renderHome();startLevel();});$("replay-button").addEventListener("click",startLevel);
   const updateDialog=$("update-dialog"),downloadUpdate=$("download-update");
+  if(!window.Capacitor||typeof window.Capacitor.isNativePlatform!=="function"||!window.Capacitor.isNativePlatform())$("update-button").classList.add("hidden");
   async function checkForUpdates(){
     $("update-button").disabled=true;
     $("update-title").textContent="Checking for updates";
@@ -123,7 +124,7 @@
       const response=await fetch("https://api.github.com/repos/Friendlytk/Word-Haven/releases/latest",{headers:{Accept:"application/vnd.github+json"},cache:"no-store"});
       if(!response.ok)throw new Error("GitHub release check failed ("+response.status+")");
       const release=await response.json();
-      const match=String(release.tag_name||"").match(/^word-haven-android-(\\d+)$/);
+      const match=String(release.tag_name||"").match(/^word-haven-android-(\d+)$/);
       const latestCode=match?Number(match[1]):0;
       const apk=(release.assets||[]).find(asset=>asset.name==="Word-Haven.apk");
       if(!latestCode||!apk)throw new Error("The latest release does not contain a supported Android APK.");
