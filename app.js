@@ -110,6 +110,40 @@
   function hint(){const remaining=state.targets.filter(w=>!state.found.has(w));if(!remaining.length){setFeedback("All word boxes are already filled.","good");return;}if(state.coins<20){setFeedback("You need 20 coins for a hint","bad");return;}state.choosingHint=!state.choosingHint;renderBoard();setFeedback(state.choosingHint?"Choose the empty word box you want a hint for.":"Hint selection cancelled.");}
   function applyHint(word){if(!state.choosingHint||state.found.has(word))return;if(state.coins<20){state.choosingHint=false;renderBoard();setFeedback("You need 20 coins for a hint","bad");return;}const revealed=state.hinted[word]||{};const index=word.split("").findIndex((ch,i)=>!revealed[i]);if(index<0){state.choosingHint=false;renderBoard();setFeedback("Every letter in that box has already been hinted.","bad");return;}state.coins-=20;revealed[index]=true;state.hinted[word]=revealed;state.choosingHint=false;updateCoins();save();renderBoard();setFeedback("Hint: letter "+(index+1)+" is "+word[index]+".","good");}
   $("play-button").addEventListener("click",()=>state.resumeAvailable?resumeLevel():startLevel());$("home-button").addEventListener("click",()=>{renderHome();show("home-screen");});$("submit-button").addEventListener("click",submit);$("shuffle-button").addEventListener("click",()=>{state.letters=shuffled(state.letters);resetSelection();renderLetters();save();setFeedback("Letters shuffled");});$("hint-button").addEventListener("click",hint);$("next-button").addEventListener("click",()=>{state.level++;save();renderHome();startLevel();});$("replay-button").addEventListener("click",startLevel);
+  const updateDialog=$("update-dialog"),downloadUpdate=$("download-update");
+  async function checkForUpdates(){
+    $("update-button").disabled=true;
+    $("update-title").textContent="Checking for updates";
+    $("update-message").textContent="Looking for the latest Android release…";
+    downloadUpdate.classList.add("hidden");
+    updateDialog.showModal();
+    try{
+      const localResponse=await fetch("./app-version.json",{cache:"no-store"});
+      const localInfo=localResponse.ok?await localResponse.json():{versionCode:0,versionName:"Unknown"};
+      const response=await fetch("https://api.github.com/repos/Friendlytk/Word-Haven/releases/latest",{headers:{Accept:"application/vnd.github+json"},cache:"no-store"});
+      if(!response.ok)throw new Error("GitHub release check failed ("+response.status+")");
+      const release=await response.json();
+      const match=String(release.tag_name||"").match(/^word-haven-android-(\\d+)$/);
+      const latestCode=match?Number(match[1]):0;
+      const apk=(release.assets||[]).find(asset=>asset.name==="Word-Haven.apk");
+      if(!latestCode||!apk)throw new Error("The latest release does not contain a supported Android APK.");
+      if(latestCode>Number(localInfo.versionCode||0)){
+        $("update-title").textContent="An update is available";
+        $("update-message").textContent="Version "+(release.name||latestCode)+" is ready. Your saved levels and coins remain on this device when Android installs it as an update. Tap Download update, then open the downloaded APK and approve the installation.";
+        downloadUpdate.href=apk.browser_download_url;
+        downloadUpdate.classList.remove("hidden");
+      }else{
+        $("update-title").textContent="You’re up to date";
+        $("update-message").textContent="You are using "+(localInfo.versionName||"the latest version")+". No newer Android release is available.";
+      }
+    }catch(error){
+      $("update-title").textContent="Could not check for updates";
+      $("update-message").textContent="Connect to the internet and try again. "+(error&&error.message?error.message:"");
+    }finally{$("update-button").disabled=false;}
+  }
+  $("update-button").addEventListener("click",checkForUpdates);
+  $("close-update").addEventListener("click",()=>updateDialog.close());
+  $("close-update-action").addEventListener("click",()=>updateDialog.close());
   $("how-button").addEventListener("click",()=>$("help-dialog").showModal());$("close-help").addEventListener("click",()=>$("help-dialog").close());$("got-it").addEventListener("click",()=>$("help-dialog").close());$("sound-toggle").addEventListener("click",e=>{state.sound=!state.sound;e.currentTarget.textContent=state.sound?"♫":"♪";e.currentTarget.setAttribute("aria-label",state.sound?"Sound on":"Sound off");});
   let pointerActive=false,pointerMoved=false;const wheel=$("letter-wheel");document.addEventListener("pointermove",e=>{if(!pointerActive)return;const el=document.elementFromPoint(e.clientX,e.clientY)?.closest(".letter-tile");if(el&&wheel.contains(el)){const index=Number(el.dataset.index);if(!state.selected.includes(index))pointerMoved=true;beginSelect(index);}});document.addEventListener("pointerup",()=>{if(!pointerActive)return;const shouldSubmit=pointerMoved&&state.selected.length>=2;pointerActive=false;pointerMoved=false;if(shouldSubmit)submit();});document.addEventListener("pointercancel",()=>{pointerActive=false;pointerMoved=false;resetSelection();setFeedback("Selection cancelled. Try again.");});document.addEventListener("keydown",e=>{if($("game-screen").classList.contains("hidden"))return;if(e.key==="Escape"){if(state.choosingHint){state.choosingHint=false;renderBoard();setFeedback("Hint selection cancelled.");}else if(state.selected.length){resetSelection();setFeedback("Selection cleared.");}return;}if(e.key==="Enter"){if(!state.choosingHint){e.preventDefault();submit();}return;}if(e.key==="Backspace"){if(state.selected.length){e.preventDefault();state.selected.pop();renderCurrent();setFeedback("Last letter removed.");}return;}if(/^[a-z]$/i.test(e.key)&&!e.repeat&&!state.choosingHint){const index=state.letters.findIndex((letter,i)=>letter.toLowerCase()===e.key.toLowerCase()&&!state.selected.includes(i));if(index>=0)beginSelect(index);}});;wheel.addEventListener("pointerdown",e=>{if(e.target.closest(".letter-tile")){pointerActive=true;pointerMoved=false;}});
   load();renderHome();dictionaryPromise=loadDictionary();if("serviceWorker" in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
