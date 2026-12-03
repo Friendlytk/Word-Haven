@@ -59,3 +59,5 @@ main{display:flex;flex:1;min-height:0;overflow:hidden}
 /* Keyboard and assistive-input visibility. */
 button:focus-visible,.word-slot[role="button"]:focus-visible{outline:3px solid var(--gold);outline-offset:3px;box-shadow:0 0 0 4px #d4a95e22}
 .letter-tile:focus-visible{z-index:3;transform:translate(-50%,-50%) scale(1.06)}
+
+.home-footer>div{display:flex;align-items:center;gap:8px}.update-dialog .intro-copy{line-height:1.5}.update-dialog .primary-button{display:flex;align-items:center;justify-content:center;text-decoration:none}.update-dialog .text-button{display:block;margin:12px auto 0}
