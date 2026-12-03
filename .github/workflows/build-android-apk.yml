@@ -22,9 +22,28 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      APP_VERSION_CODE: ${{ github.run_number }}
+      APP_VERSION_NAME: 1.0.${{ github.run_number }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Verify persistent signing secrets
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository Actions secret: $name"
+              exit 1
+            fi
+          done
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/wordhaven-release.jks"
+          test -s "$RUNNER_TEMP/wordhaven-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/wordhaven-release.jks" >> "$GITHUB_ENV"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -50,6 +69,7 @@ jobs:
         run: |
           mkdir -p www assets
           cp index.html styles.css app.js manifest.webmanifest icon.svg sw.js www/
+          printf '{"versionCode":%s,"versionName":"%s"}' "$APP_VERSION_CODE" "$APP_VERSION_NAME" > www/app-version.json
           npm install --no-save sharp @capacitor/assets
           node -e "const sharp=require('sharp'); Promise.all([sharp('icon.svg').resize(1024,1024).png().toFile('assets/icon-only.png'),sharp('icon.svg').resize(512,512).png().toFile('www/icon.png')]).catch(e=>{console.error(e);process.exit(1)})"
           npx capacitor-assets generate --android
@@ -65,29 +85,63 @@ jobs:
       - name: Sync bundled web app
         run: npx cap sync android
 
-      - name: Build installable debug APK
+      - name: Configure stable Android release signing and version
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          p = pathlib.Path("android/app/build.gradle")
+          s = p.read_text()
+          code = os.environ["APP_VERSION_CODE"]
+          name = os.environ["APP_VERSION_NAME"]
+          s, n1 = re.subn(r'versionCode\\s+\\d+', f'versionCode {code}', s, count=1)
+          s, n2 = re.subn(r'versionName\\s+"[^"]+"', f'versionName "{name}"', s, count=1)
+          if n1 != 1 or n2 != 1:
+              raise SystemExit("Could not safely set Android versionCode/versionName")
+          signing = """
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          """
+          if "signingConfigs {" not in s:
+              s = s.replace("    buildTypes {", signing + "\\n    buildTypes {", 1)
+          match = re.search(r'buildTypes\\s*\\{\\s*release\\s*\\{', s)
+          if not match:
+              raise SystemExit("Could not locate Android release build type")
+          insert_at = match.end()
+          s = s[:insert_at] + "\\n            signingConfig signingConfigs.release" + s[insert_at:]
+          p.write_text(s)
+          PY
+          grep -E 'versionCode|versionName|signingConfig' android/app/build.gradle
+
+      - name: Build signed release APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../Word-Haven.apk
 
-      - name: Upload APK build artifact
+      - name: Upload signed APK build artifact
         uses: actions/upload-artifact@v4
         with:
           name: Word-Haven-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Word-Haven.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish APK download release
+      - name: Publish signed APK release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: word-haven-android-${{ github.run_number }}
-          name: Word Haven Android Build ${{ github.run_number }}
+          name: Word Haven Android v1.0.${{ github.run_number }}
           body: |
-            Installable Word Haven Android APK.
-            The game files and combined English word lists are bundled inside the APK for offline play.
-            This is a debug-signed APK built for direct installation and testing.
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+            Signed Android release for Word Haven.
+            The game files and English dictionary are bundled for offline play.
+            Install this release over the previous stable Word Haven release to preserve local progress.
+          files: Word-Haven.apk
           make_latest: true
           fail_on_unmatched_files: true
